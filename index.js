@@ -1,14 +1,16 @@
 // ===== 소풍 페이지: 신청한 소풍(위) + 소풍 찾기(아래) =====
-let spots = [], groups = [];
+let spots = [], groups = [], seq = 0, joining = false;
 const isMine = g => g.members.some(m=>m.user_id===uid);
 function cond(){return {cap:+$("#cap").value, party:Math.max(0,Math.min(5,+$("#party").value||0))+1, play:$("#play").value};}
 
 async function loadAll(){
+  const my = ++seq; // 늦게 도착한 옛 응답이 새 화면을 덮어쓰지 않게
   const [s,g] = await Promise.all([
-    sb.from("spots").select("*").order("id",{ascending:false}),
-    sb.from("groups").select("*, members(user_id,size,profiles(nickname,age,photo_url))").order("created_at")
+    withRetry(()=>sb.from("spots").select("*").order("id",{ascending:false})),
+    withRetry(()=>sb.from("groups").select("*, members(user_id,size,profiles(nickname,age,photo_url))").order("created_at"))
   ]);
-  if(s.error||g.error){ console.error(s.error,g.error); toast("데이터를 불러오지 못했어요"); return; }
+  if(my!==seq) return;
+  if(s.error||g.error){ console.error(s.error,g.error); toast(friendly(s.error||g.error)); return; }
   spots = s.data; groups = g.data;
   renderSpots(); renderMine();
 }
@@ -57,10 +59,11 @@ function renderSpots(){
 }
 
 async function join(spotId, slot){
-  if(needProfile()) return;
+  if(needProfile() || joining) return; joining = true; // 연타해도 한 번만
   const {cap,party,play} = cond();
   const {data,error} = await sb.rpc("join_group",{p_spot:spotId, p_slot:slot, p_play:play, p_cap:cap, p_size:party});
-  if(error){ toast(error.message); return; }
+  joining = false;
+  if(error){ toast(friendly(error)); return; }
   await loadAll(); refreshMyGroups();
   const g = groups.find(x=>x.id===data);
   toast(g && filled(g)===g.cap ? "매칭 완료! 신청한 소풍에서 단톡방을 열어 보세요 🎉" : "대기 팀에 들어갔어요. 인원이 차면 알려 드려요");
@@ -69,7 +72,8 @@ async function join(spotId, slot){
 
 async function main(){
   $("#play").innerHTML = Object.keys(PLAYS).map(p=>`<option>${p}</option>`).join("");
-  if(!await startApp()) return;
+  $("#spots").innerHTML = '<div class="skel"></div>'.repeat(3);
+  if(!await startApp()){ $("#spots").innerHTML = ""; return; }
   await loadAll();
   // 위시리스트 등에서 #spot-번호 로 들어오면 그 장소로 이동
   if(location.hash.startsWith("#spot-")){
@@ -77,10 +81,11 @@ async function main(){
     if(el){ el.scrollIntoView({block:"center"}); el.classList.add("pick"); }
   }
   let tm; const later = () => { clearTimeout(tm); tm = setTimeout(loadAll, 300); };
-  sb.channel("picnic-list")
+  onResume(loadAll);
+  subscribeSafe("picnic-list", ch=>ch
     .on("postgres_changes",{event:"*",schema:"public",table:"members"},later)
     .on("postgres_changes",{event:"*",schema:"public",table:"groups"},later)
-    .on("postgres_changes",{event:"INSERT",schema:"public",table:"spots"},later).subscribe();
+    .on("postgres_changes",{event:"INSERT",schema:"public",table:"spots"},later), loadAll);
 }
 
 $("#cap").addEventListener("change", renderSpots);
@@ -90,7 +95,7 @@ $("#spots").addEventListener("click", e=>{ const b=e.target.closest(".slot"); if
 $("#mine").addEventListener("click", async e=>{
   const b = e.target.closest("[data-leave]"); if(!b) return;
   const {error} = await sb.rpc("leave_group",{p_group:+b.dataset.leave});
-  if(error){ toast(error.message); return; }
+  if(error){ toast(friendly(error)); return; }
   toast("팀에서 나왔어요"); loadAll();
 });
 main();

@@ -1,8 +1,8 @@
 // ===== 위시리스트 페이지 =====
 async function load(){
-  const {data,error} = await sb.from("wishlist")
+  const {data,error} = await withRetry(()=>sb.from("wishlist")
     .select("created_at, spots(*, profiles(nickname,age,photo_url))")
-    .eq("user_id",uid).order("created_at",{ascending:false});
+    .eq("user_id",uid).order("created_at",{ascending:false}));
   if(error){ console.error(error); toast("위시리스트를 불러오지 못했어요"); return; }
   const list = data.map(r=>r.spots).filter(Boolean);
   $("#cnt").textContent = list.length ? `(${list.length})` : "";
@@ -18,4 +18,5 @@ async function load(){
     </article>`).join("") : `<div class="empty">담아 둔 장소가 없어요. <a href="recommend.html">장소 추천</a>에서 마음에 드는 곳에 ♡를 눌러 보세요.</div>`;
 }
 document.addEventListener("wishchange", load); // 하트를 풀면 목록에서 사라져요
+onResume(()=>{ if(uid) load(); });
 (async ()=>{ if(await startApp()) load(); })();

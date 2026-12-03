@@ -122,3 +122,24 @@ section>h2:first-child:before{content:"";width:5px;height:22px;border-radius:5px
  .spot,.panel{padding:17px}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important}}
+
+/* ===== 디자인 업데이트: 피크닉 담요(깅엄) 무드 ===== */
+body{font-family:"Pretendard Variable","Pretendard","Noto Sans KR",system-ui,-apple-system,sans-serif;background:var(--bg) radial-gradient(circle at 12% -10%,color-mix(in srgb,var(--coral) 12%,transparent),transparent 40%) no-repeat}
+h1,h2,h3,.logo{font-family:"Jua","Pretendard Variable","Noto Sans KR",sans-serif;font-weight:400;letter-spacing:-.01em}
+#siteHeader:after{content:"";display:block;height:8px;background-color:var(--card);background-image:linear-gradient(90deg,color-mix(in srgb,var(--coral) 45%,transparent) 50%,transparent 50%),linear-gradient(color-mix(in srgb,var(--coral) 45%,transparent) 50%,transparent 50%);background-size:16px 16px}
+.hero{padding:26px 24px;margin-bottom:26px;border-radius:24px;background:var(--warm);position:relative;overflow:hidden}
+.hero h1{margin:0 0 6px;max-width:80%}.hero p{margin:0;color:var(--muted);max-width:80%}
+.hero:after{content:"\1F9FA";position:absolute;right:18px;bottom:-6px;font-size:76px}
+.spot{border-radius:24px}
+.spot h3{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.emo{background:linear-gradient(135deg,var(--warm),var(--accent-soft))}
+.slot{border-radius:14px}.slot b{font-size:.95rem}
+.team{border-left:5px solid var(--coral)}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--coral) 65%,transparent);outline-offset:2px}
+#netBanner{position:fixed;top:0;left:0;right:0;z-index:60;display:flex;gap:12px;justify-content:center;align-items:center;padding:calc(9px + env(safe-area-inset-top)) 16px 9px;background:#b94e4e;color:#fff;font-weight:700;font-size:.92rem}
+#netBanner[hidden]{display:none}
+#netBanner button{padding:4px 12px;background:#fff;color:#b94e4e;box-shadow:none}
+.skel{height:190px;border-radius:24px;border:1px solid var(--line);background:linear-gradient(90deg,var(--card) 25%,var(--accent-soft) 50%,var(--card) 75%);background-size:200% 100%;animation:sh 1.3s infinite}
+@keyframes sh{to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){.skel{animation:none}}
+@media(max-width:640px){.hero{padding:20px 18px}.hero:after{font-size:56px}}

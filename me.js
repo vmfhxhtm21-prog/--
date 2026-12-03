@@ -48,7 +48,7 @@ $("#linkBtn").addEventListener("click", async ()=>{
   const email = $("#linkEmail").value.trim();
   if(!okEmail(email)){ toast("이메일 주소를 확인해 주세요"); return; }
   const {error} = await sb.auth.updateUser({email}, {emailRedirectTo: back()});
-  if(error){ toast(error.message); return; }
+  if(error){ toast(friendly(error)); return; }
   toast("확인 메일을 보냈어요. 링크를 누르면 연결이 끝나요"); refreshAuth();
 });
 $("#loginBtn").addEventListener("click", async ()=>{
@@ -69,7 +69,7 @@ $("#emailBtn").addEventListener("click", async ()=>{
   const email = $("#newEmail").value.trim();
   if(!okEmail(email)){ toast("이메일 주소를 확인해 주세요"); return; }
   const {error} = await sb.auth.updateUser({email}, {emailRedirectTo: back()});
-  if(error){ toast(error.message); return; }
+  if(error){ toast(friendly(error)); return; }
   toast("확인 메일을 보냈어요. 메일의 링크를 눌러 주세요"); refreshAuth();
 });
 $("#pwBtn").addEventListener("click", async ()=>{
@@ -77,7 +77,7 @@ $("#pwBtn").addEventListener("click", async ()=>{
   if(pw.length < 8){ toast("비밀번호는 8자 이상이어야 해요"); return; }
   if(pw !== $("#newPw2").value){ toast("비밀번호 확인이 달라요"); return; }
   const {error} = await sb.auth.updateUser({password:pw});
-  if(error){ toast(error.message); return; }
+  if(error){ toast(friendly(error)); return; }
   $("#newPw").value = $("#newPw2").value = ""; toast("비밀번호를 바꿨어요");
 });
 $("#logoutBtn").addEventListener("click", async ()=>{ await sb.auth.signOut(); location.reload(); });

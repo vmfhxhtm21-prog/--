@@ -1,5 +1,6 @@
 // ===== 모든 페이지가 같이 쓰는 코드 =====
-const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+const sb = window.supabase ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null; // CDN 로딩 실패 시 null
 const $ = s => document.querySelector(s);
 const ALL_SLOTS = ["토 10:00","토 14:00","토 17:00","일 10:00","일 14:00","일 17:00"];
 // 놀이별 최소 인원 (schema.sql 의 join_group 함수 안 숫자와 같아야 해요)
@@ -77,6 +78,35 @@ function needProfile(){
   toast("먼저 '내 정보'에서 프로필(닉네임, 나이)을 저장해 주세요"); return true;
 }
 
+// ===== 연결 상태 안내 · 자동 재시도 · 복귀 시 새로고침 =====
+let netBad = false; const resumeFns = []; let lastResume = 0;
+function showNet(msg, withBtn){
+  let el = $("#netBanner");
+  if(!el){ el = document.createElement("div"); el.id = "netBanner"; el.setAttribute("role","status"); document.body.prepend(el); }
+  el.innerHTML = `<span>${esc(msg)}</span>` + (withBtn ? `<button type="button" onclick="location.reload()">다시 시도</button>` : "");
+  el.hidden = false;
+}
+function setNet(ok){ netBad = !ok; const el = $("#netBanner"); if(ok){ if(el) el.hidden = true; } else showNet("연결이 불안정해요. 자동으로 다시 연결하는 중…"); }
+const isNetErr = r => !!(r && r.error && (r.status===0 || r.error.status===0 || r.status>=500 || /fetch|network|load failed|timeout/i.test(r.error.message||"")));
+async function withRetry(fn, tries=3){ // 네트워크 오류일 때만 기다렸다 다시 시도 (읽기 요청용)
+  let r; for(let i=0;i<tries;i++){ r = await fn(); if(!isNetErr(r)) return r; await sleep(500*2**i); } return r;
+}
+const friendly = e => /fetch|network|load failed|timeout/i.test((e&&e.message)||"") ? "연결이 불안정해요. 잠시 뒤에 다시 시도해 주세요" : ((e&&e.message)||"문제가 생겼어요");
+function onResume(fn){ resumeFns.push(fn); }
+function resume(){ if(document.hidden || Date.now()-lastResume<2000) return; lastResume = Date.now(); resumeFns.forEach(f=>{ try{ f(); }catch(e){} }); }
+window.addEventListener("online", ()=>{ setNet(true); resume(); });
+window.addEventListener("offline", ()=>setNet(false));
+document.addEventListener("visibilitychange", resume);
+window.addEventListener("pageshow", e=>{ if(e.persisted) resume(); });
+// 실시간 구독: 끊겼다가 다시 붙으면 그동안 놓친 변경을 onBack 으로 다시 불러와요
+function subscribeSafe(name, setup, onBack){
+  let lost = false;
+  return setup(sb.channel(name)).subscribe(st=>{
+    if(st==="SUBSCRIBED"){ setNet(true); if(lost){ lost = false; onBack && onBack(); } }
+    else if(st==="CHANNEL_ERROR" || st==="TIMED_OUT" || st==="CLOSED"){ lost = true; setNet(false); }
+  });
+}
+
 // ===== 상단 메뉴 (모든 페이지 공통) =====
 function renderHeader(){
   const cur = (location.pathname.split("/").pop() || "index.html").replace("chat.html","index.html");
@@ -92,19 +122,23 @@ async function refreshMyGroups(){
 // ===== 시작: 로그인(익명 또는 이메일) → 프로필·설정·위시·차단 → 알림 켜기. 각 페이지가 맨 먼저 호출 =====
 async function startApp(){
   renderHeader(); applyI18n();
-  let {data:{session}} = await sb.auth.getSession();
+  if(!sb || /여기에/.test(SUPABASE_URL+SUPABASE_ANON_KEY)){ showNet(sb ? "config.js 에 Supabase 주소와 키를 먼저 넣어 주세요" : "필요한 파일을 불러오지 못했어요. 인터넷 연결을 확인해 주세요", !sb); return false; }
+  let r; for(let i=0;i<4;i++){ r = await sb.auth.getSession(); if(!r.error) break; await sleep(600*2**i); }
+  if(r.error){ console.error(r.error); showNet("서버에 연결하지 못했어요. 인터넷 상태를 확인해 주세요", true); return false; }
+  let session = r.data.session; // 오류일 땐 새 임시 계정을 만들지 않아요 (기존 기록이 사라지는 것을 막기 위해)
   if(!session){
-    const {data,error} = await sb.auth.signInAnonymously();
-    if(error){ console.error(error); toast("로그인 실패: Supabase에서 Anonymous 로그인을 켰는지 확인하세요"); return false; }
+    const {data,error} = await withRetry(()=>sb.auth.signInAnonymously());
+    if(error){ console.error(error); if(isNetErr({error})) showNet("서버에 연결하지 못했어요. 인터넷 상태를 확인해 주세요", true); else toast("로그인 실패: Supabase에서 Anonymous 로그인을 켰는지 확인하세요"); return false; }
     session = data.session;
   }
   authUser = session.user; uid = authUser.id;
   const [p,s,w,b] = await Promise.all([
-    sb.from("profiles").select("*").eq("id",uid).maybeSingle(),
-    sb.from("settings").select("*").eq("user_id",uid).maybeSingle(),
-    sb.from("wishlist").select("spot_id").eq("user_id",uid),
-    sb.from("blocks").select("blocked").eq("blocker",uid)
+    withRetry(()=>sb.from("profiles").select("*").eq("id",uid).maybeSingle()),
+    withRetry(()=>sb.from("settings").select("*").eq("user_id",uid).maybeSingle()),
+    withRetry(()=>sb.from("wishlist").select("spot_id").eq("user_id",uid)),
+    withRetry(()=>sb.from("blocks").select("blocked").eq("blocker",uid))
   ]);
+  if([p,s,w,b].some(isNetErr)){ showNet("내 정보를 불러오지 못했어요. 다시 시도해 주세요", true); return false; }
   profile = p.data;
   settings = {...DEFAULT_SETTINGS, ...(s.data||{})};
   wishIds = new Set((w.data||[]).map(r=>r.spot_id));
@@ -157,7 +191,8 @@ async function checkFull(){ // 내 팀이 새로 가득 찼는지 (마지막으�
 function setupNotifications(){
   checkFull();
   let tm; const later = () => { clearTimeout(tm); tm = setTimeout(async()=>{ await refreshMyGroups(); checkFull(); }, 500); };
-  sb.channel("notify-"+uid)
+  onResume(()=>refreshMyGroups().then(checkFull));
+  subscribeSafe("notify-"+uid, ch=>ch
     .on("postgres_changes",{event:"*",schema:"public",table:"members"}, p=>{
       if(p.eventType==="INSERT" && p.new.user_id!==uid && myGroupIds.has(p.new.group_id) && settings.notify_member && !blockedIds.has(p.new.user_id))
         notify("새로운 참가자가 들어왔어요 👋","");
@@ -180,6 +215,6 @@ function setupNotifications(){
     })
     .on("postgres_changes",{event:"INSERT",schema:"public",table:"notices"}, p=>{
       if(settings.notify_news) notify("📢 공지", p.new.title);
-    }).subscribe();
+    }), ()=>refreshMyGroups().then(checkFull));
 }
 applyI18n();

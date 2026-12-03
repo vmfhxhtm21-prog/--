@@ -3,8 +3,8 @@ let spots = [], counts = {};
 
 async function load(){
   const [s,c] = await Promise.all([
-    sb.from("spots").select("*, profiles(nickname,age,photo_url)").order("id",{ascending:false}),
-    sb.rpc("wish_counts")
+    withRetry(()=>sb.from("spots").select("*, profiles(nickname,age,photo_url)").order("id",{ascending:false})),
+    withRetry(()=>sb.rpc("wish_counts"))
   ]);
   if(s.error){ console.error(s.error); toast("장소를 불러오지 못했어요"); return; }
   spots = s.data; counts = {};
@@ -65,5 +65,6 @@ $("#pBtn").addEventListener("click", async ()=>{
 (async ()=>{
   if(!await startApp()) return;
   await load();
-  sb.channel("recommend").on("postgres_changes",{event:"*",schema:"public",table:"spots"},()=>load()).subscribe();
+  onResume(load);
+  subscribeSafe("recommend", ch=>ch.on("postgres_changes",{event:"*",schema:"public",table:"spots"},()=>load()), load);
 })();
