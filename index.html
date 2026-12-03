@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>소풍 - 소풍 가요!</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="siteHeader"></header>
+<main class="wrap">
+  <section aria-labelledby="h-mine">
+    <h2 id="h-mine">신청한 소풍 <span id="cnt"></span></h2>
+    <div id="mine"></div>
+  </section>
+
+  <section aria-labelledby="h-find">
+    <h2 id="h-find">소풍 찾기</h2>
+    <div class="filter">
+      <label>함께 갈 총 인원
+        <select id="cap"><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select>
+      </label>
+      <label>함께 할 놀이
+        <select id="play"></select>
+      </label>
+      <label>내 일행 (나 제외)
+        <input id="party" type="number" min="0" max="5" value="0">
+      </label>
+      <span>조건에 맞는 자리가 시간 버튼에 표시돼요.</span>
+    </div>
+    <div id="spots" class="grid"></div>
+  </section>
+</main>
+<div id="toast" role="status"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="index.js"></script>
+</body>
+</html>
